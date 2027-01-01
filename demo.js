@@ -4,9 +4,9 @@ const demoMoves = [
     ['d', 1, 0], ['d', 2, 0], ['d', 3, 0], ['d', 4, 0],
     ['r', 1, 0, 'Swipe a row to the right.'],
     ['r', 1, 0], ['r', 1, 0], ['r', 1, 0], ['r', 1, 0],
-    ['r', 2, 0, 'Matching tiles join along edges and corners.'],
-    ['r', 2, 1], ['r', 2, 1], ['l', 4, 0],
-    ['ul', [4, 4], null, 'Preview 12 diagonally. Drag back to cancel.', true],
+    ['r', 2, 1, 'Matching tiles join only along shared edges.'],
+    ['l', 2, 0], ['l', 2, 1], ['l', 4, 0],
+    ['ul', [4, 4], null, 'Swipe up-left to preview 12. Drag back to cancel.', true],
     ['ul', [4, 4], 1, 'Swipe up-left to join 12 for 78 points.', true],
 
     // Leave one row between two groups until a new tile bridges them.

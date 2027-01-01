@@ -18,11 +18,11 @@ The new tile that enters the selected **Swipe line** at the end opposite the swi
 
 **Joined group**
 
-All tiles of one color connected by a chain of neighboring cells. Cells are neighbors if they share an edge or a corner, regardless of the tiles on either side of a diagonal.
+All tiles of one color connected by horizontal or vertical steps between adjacent cells. Diagonally touching tiles belong to the same group only if such a path connects them.
 
-**Link**
+**Swipe guide**
 
-A visible connection between neighboring tiles of the same color. A diagonal **Link** is unnecessary when a matching tile connects the pair through two shared edges. Crossing **Links** do not join different colors.
+A thin line between adjacent cells that shows a possible swipe direction regardless of tile color.
 
 **Group size badge**
 
@@ -34,7 +34,7 @@ The entire row, column, or diagonal through the cell where a swipe begins, along
 
 **Swipe preview**
 
-A view of the **Links** and **Group size badges** that visible tiles would have if the player completed the swipe. The **Incoming tile** stays hidden and does not count toward any group in the preview.
+A view of the **Group size badges** that visible tiles would have if the player completed the swipe. The **Incoming tile** stays hidden and does not count toward any group in the preview.
 
 **Minimum group size**
 

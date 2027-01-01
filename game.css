@@ -217,6 +217,21 @@ body {
     grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
 }
 
+#grid svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    stroke: #465878;
+    stroke-width: 0.01;
+}
+
+.cell::before, .tile-inner {
+    clip-path: polygon(29.29% 0, 70.71% 0, 100% 29.29%, 100% 70.71%,
+                       70.71% 100%, 29.29% 100%, 0 70.71%, 0 29.29%);
+}
+
 .cell {
     position: relative;
 }
@@ -225,7 +240,6 @@ body {
     content: "";
     position: absolute;
     inset: var(--tile-inset);
-    border-radius: 50%;
     background: radial-gradient(circle at center, #2b3852 1px, transparent 1.5px), var(--well);
     box-shadow: inset 0 1px 0 #ffffff08;
     pointer-events: none;
@@ -250,7 +264,6 @@ body {
     display: grid;
     place-items: center;
     height: 100%;
-    border-radius: 50%;
     background: linear-gradient(150deg, #ffffff3b, transparent 68%);
     background-color: var(--tile-color, #d7e6ff45);
     transition: background-color 100ms ease-out;
@@ -478,20 +491,4 @@ body {
     .tile-inner { transition: none; }
     .tile-joined .tile-inner, .tile-joinedf .tile-inner,
     #game-over-box { animation: none; }
-}
-
-#tile-box svg {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    stroke-width: 0.08;
-}
-
-#tile-box .bridge {
-    stroke: var(--board);
-    stroke-width: 0.18;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    #tile-box line { animation: fade-in 120ms ease-out; }
 }

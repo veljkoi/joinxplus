@@ -1,37 +1,29 @@
-// Direction, zero-based row or column, incoming color, optional hint and pause for a lesson. A null color pulls
-// the swipe back without revealing a tile or consuming a turn.
+// A diagonal selects a [row, column] starting cell. A null color cancels the preview.
 const demoMoves = [
     ['d', 0, 0, 'Swipe a column down.'],
-    ['d', 1, 0], ['d', 2, 0], ['d', 3, 0],
-    ['r', 2, 0, 'Swipe a row to the right.'],
-    ['r', 2, 0], ['r', 6, 2], ['r', 2, 0], ['r', 2, 0],
-    ['r', 3, 0, 'Matching tiles join along shared edges.'],
-    ['r', 6, 2], ['r', 3, 0], ['r', 3, 0], ['l', 1, 0],
-    ['l', 1, 1, 'Join 12 tiles to score 78 points.', true],
+    ['d', 1, 0], ['d', 2, 0], ['d', 3, 0], ['d', 4, 0],
+    ['r', 1, 0, 'Swipe a row to the right.'],
+    ['r', 1, 0], ['r', 1, 0], ['r', 1, 0], ['r', 1, 0],
+    ['r', 2, 0, 'Matching tiles join along edges and corners.'],
+    ['r', 2, 1], ['r', 2, 1], ['l', 4, 0],
+    ['ul', [4, 4], null, 'Preview 12 diagonally. Drag back to cancel.', true],
+    ['ul', [4, 4], 1, 'Swipe up-left to join 12 for 78 points.', true],
 
-    // Build two purple groups on opposite sides of row 5.
-    ['r', 0, 1, 'Cleared tiles make room for more.'],
-    ['r', 6, 2], ['r', 4, 2], ['r', 0, 2], ['r', 4, 2],
-    ['r', 0, 0], ['r', 6, 2], ['r', 4, 2], ['r', 0, 1],
-    ['r', 3, 2], ['r', 3, 2], ['r', 0, 0], ['r', 4, 2],
-    ['r', 3, 2], ['l', 5, 2],
-    ['l', 5, null, 'Preview 12. Drag back to cancel.', true],
-    ['r', 3, 2, 'Wait for a bigger group.'],
-    ['r', 2, 2], ['r', 2, 2], ['r', 2, 2],
-    ['l', 5, 0, 'Now join 16 for 136 points!', true],
+    // Leave one row between two groups until a new tile bridges them.
+    ['r', 6, 2, 'Cleared tiles make room for more.'],
+    ['r', 6, 2], ['r', 6, 2], ['r', 6, 2], ['r', 6, 2],
+    ['r', 5, 2], ['r', 5, 2], ['r', 5, 2], ['r', 5, 2], ['r', 5, 2],
+    ['l', 3, 2, 'Build two groups to join together.'],
+    ['l', 3, 2], ['l', 3, 2], ['l', 3, 2], ['l', 3, 2],
+    ['r', 4, 2, 'A new tile joins 16 for 136 points!', true],
 
-    // Fill the remaining spaces without triggering another clear.
-    ['u', 2, 2, 'Swipe up to bring a tile in from below.'],
-    ['r', 5, 1], ['d', 3, 0], ['l', 4, 1],
-    ['l', 1, 2], ['u', 2, 0], ['r', 6, 0], ['d', 3, 2],
-    ['u', 1, 1, 'Each swipe adds one tile.'],
-    ['r', 1, 2], ['d', 2, 0], ['l', 1, 2],
-    ['l', 3, 1], ['u', 1, 0], ['r', 2, 1], ['d', 2, 2],
-    ['u', 0, 0, 'Keep clearing groups to make space.'],
-    ['r', 4, 0], ['d', 1, 2], ['l', 3, 1],
-    ['l', 6, 2], ['u', 0, 0], ['r', 5, 2], ['d', 1, 1],
-    ['u', 2, 0, 'A full grid ends the game.'],
-    ['r', 3, 1], ['d', 3, 2], ['l', 5, 0]
+    // Fill the remaining spaces in alternating bands of color.
+    ...[0, 2, 1, 0, 2, 1, 0].flatMap((color, row) => {
+        const spaces = [5, 5, 3, 5, 4, 5, 5][row];
+        const hints = ['Each swipe adds one tile.', '', '', 'Keep clearing groups to make space.',
+            '', '', 'A full grid ends the game.'];
+        return Array.from({length: spaces}, (_, i) => ['r', row, color, i === 0 && hints[row]]);
+    })
 ];
 
 class Demo {
@@ -75,8 +67,7 @@ class Demo {
         if (hint) this.hint.textContent = hint;
         const game = this.game;
         const [dy, dx] = directions[direction];
-        const row = dx ? line : 3;
-        const column = dx ? 2 : line;
+        const [row, column] = Array.isArray(line) ? line : dx ? [line, 2] : [3, line];
         const slide = game.planSlide(game.board[row][column].key, direction);
         const duration = lesson ? 1000 : this.index < 6 ? 1500 : 720;
         const hold = lesson ? 2000 : 0;
@@ -97,7 +88,7 @@ class Demo {
                 let progress = Math.max(0, Math.min(1, forward, color === null ? backward : 1));
                 if (game.reducedMotion.matches) progress = progress >= 0.5 ? 1 : 0;
                 game.positionSlide(slide, progress * 0.8);
-                game.previewBadges(slide, slide.progress >= swipeThreshold);
+                game.previewBadges(slide, slide.progress * slide.step >= swipeThreshold);
                 this.hand.style.setProperty('--x', column + dx * slide.progress);
                 this.hand.style.setProperty('--y', row + dy * slide.progress);
                 this.hand.style.opacity = Math.min(0.88, elapsed / 100);

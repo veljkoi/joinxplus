@@ -29,8 +29,12 @@ const tilePalette = [
     {color: '#f499d7', mark: '✕'},
     {color: '#ff9a76', mark: '○'}
 ];
-const directions = {l: [0, -1], r: [0, 1], u: [-1, 0], d: [1, 0]};
-const legacyStorageKey = 'game:4,4,3,5,15';
+// Clockwise order matches the eight sectors of atan2 in screen coordinates.
+const directions = {
+    r: [0, 1], dr: [1, 1], d: [1, 0], dl: [1, -1],
+    l: [0, -1], ul: [-1, -1], u: [-1, 0], ur: [-1, 1]
+};
+const compass = Object.keys(directions);
 
 function validateGameRules(rules) {
     const bounds = {
@@ -57,7 +61,7 @@ class Game {
     constructor(rules) {
         this.rules = rules;
         const {rows, columns, colorCount, minimumGroupSize, scoreHitsPerLevel} = rules;
-        this.storageKey = 'game:' + [rows, columns, colorCount, minimumGroupSize, scoreHitsPerLevel].join(',');
+        this.storageKey = 'game:diagonal:' + [rows, columns, colorCount, minimumGroupSize, scoreHitsPerLevel].join(',');
         this.grid = document.getElementById('grid');
         this.tileBox = document.getElementById('tile-box');
 
@@ -137,6 +141,7 @@ class Game {
             this.tileBox.removeChild(this.tileBox.firstChild);
         }
 
+        this.links = new LinkLayer(this.tileBox, this.board);
         this.tiles = Object.fromEntries(Object.keys(this.cells).map(key => [key, null]));
 
         this.score = 0;
@@ -146,28 +151,10 @@ class Game {
     }
 
     readSave() {
-        const savedGame = localStorage.getItem(this.storageKey);
-        if (savedGame !== null) {
-            return this.parseSave(savedGame) || {};
-        }
-        if (this.storageKey !== legacyStorageKey) {
-            return {};
-        }
-
-        return {
-            tiles: this.parseSave(localStorage.getItem('tiles')),
-            gameOver: localStorage.getItem('gameOver') === 'true',
-            score: Number(localStorage.getItem('score')),
-            best: Number(localStorage.getItem('best')),
-            scoreHits: Number(localStorage.getItem('scoreHits'))
-        };
-    }
-
-    parseSave(value) {
         try {
-            return JSON.parse(value);
+            return JSON.parse(localStorage.getItem(this.storageKey)) || {};
         } catch {
-            return null;
+            return {};
         }
     }
 
@@ -186,7 +173,7 @@ class Game {
         this.score = Number.isSafeInteger(score) && score >= 0 ? score : 0;
         this.scoreHits = Number.isSafeInteger(scoreHits) && scoreHits >= 0 ? scoreHits : 0;
         this.gameOver = gameOver === true;
-        this.renderBadges();
+        this.renderGroups();
         this.gameOverBox.classList.toggle('game-over', this.gameOver);
         this.updateScoreDisplay();
     }
@@ -289,15 +276,16 @@ class Game {
         if (!drag || event.pointerId !== drag.id) return;
         const dx = event.clientX - drag.x;
         const dy = event.clientY - drag.y;
-        if (!drag.axis) {
-            if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
-            drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+        if (drag.axis === undefined) {
+            if (Math.hypot(dx, dy) < 10) return;
+            drag.axis = (Math.round(Math.atan2(dy, dx) * 4 / Math.PI) + 8) % 8;
         }
 
-        const horizontal = drag.axis === 'x';
-        const delta = horizontal ? dx : dy;
+        const [row, column] = directions[compass[drag.axis]];
+        const length = Math.hypot(row, column);
+        const delta = (dx * column + dy * row) / length;
         drag.distance = Math.abs(delta);
-        drag.direction = horizontal ? (delta > 0 ? 'r' : 'l') : (delta > 0 ? 'd' : 'u');
+        drag.direction = compass[(drag.axis + (delta < 0 ? 4 : 0)) % 8];
         // A release can arrive without a corresponding move. Animate from the
         // last preview rather than jumping straight to the release coordinates.
         if (event.type === 'pointermove') this.previewDrag();
@@ -310,17 +298,17 @@ class Game {
             this.discardPreview();
             drag.slide = this.planSlide(drag.key, drag.direction);
         }
-        const fraction = Math.min(1, drag.distance / drag.size);
+        const fraction = Math.min(1, drag.distance / (drag.size * drag.slide.step));
         const progress = drag.slide.incoming ? fraction : (this.reducedMotion.matches ? 0 : fraction * 0.1);
         this.positionSlide(drag.slide, progress);
-        if (drag.slide.incoming) this.previewBadges(drag.slide, fraction >= swipeThreshold);
+        if (drag.slide.incoming) this.previewBadges(drag.slide, drag.distance >= drag.size * swipeThreshold);
     }
 
     previewBadges(slide, active) {
         if (slide.previewing === active) return;
         slide.previewing = active;
         if (!active) {
-            this.renderBadges();
+            this.renderGroups();
             return;
         }
 
@@ -331,7 +319,7 @@ class Game {
             projected[tile.cell.key] = null;
             projected[target.key] = tile;
         }
-        this.renderBadges(projected);
+        this.renderGroups(projected);
     }
 
     discardPreview() {
@@ -376,12 +364,18 @@ class Game {
 
     // Scan from the leading edge. Only tiles behind the first gap can advance.
     planSlide(key, direction) {
-        const {row, column} = this.cells[key];
         const [dy, dx] = directions[direction];
-        const line = dx ? this.board[row] : this.board.map(cells => cells[column]);
-        const cells = dx + dy > 0 ? line.slice().reverse() : line;
+        let end = this.cells[key];
+        while (this.board[end.row + dy]?.[end.column + dx]) {
+            end = this.board[end.row + dy][end.column + dx];
+        }
+        const cells = [];
+        for (let cell = end; cell; cell = this.board[cell.row - dy]?.[cell.column - dx]) {
+            cells.push(cell);
+        }
         const gap = cells.findIndex(cell => !this.tiles[cell.key]);
-        const slide = {direction, dx, dy, moves: [], previewing: false, progress: 0, size: this.cellSize()};
+        const slide = {direction, dx, dy, step: Math.hypot(dx, dy), moves: [], previewing: false, progress: 0, size: this.cellSize()};
+        if (cells.length < 2) return slide;
         if (gap === -1) {
             // A full line resists dragging and has no destination cells.
             slide.moves = cells.map(cell => ({tile: this.tiles[cell.key]}));
@@ -402,7 +396,12 @@ class Game {
         slide.progress = progress;
         const distance = slide.size * progress;
         const offset = distance ? `${slide.dx * distance}px ${slide.dy * distance}px` : '';
-        for (const {tile} of slide.moves) tile.element.style.translate = offset;
+        for (const {tile} of slide.moves) {
+            tile.element.style.translate = offset;
+            tile.x = tile.cell.column + slide.dx * progress;
+            tile.y = tile.cell.row + slide.dy * progress;
+        }
+        this.links.position();
     }
 
     moveTiles(key, direction) {
@@ -418,8 +417,10 @@ class Game {
             this.tiles[target.key] = tile;
             tile.move(target);
         }
-        // Persist the complete turn immediately, even if the page closes mid-slide.
+        // Keep scoring Links attached until the numbered circles disappear.
+        this.links.render(this.tiles);
         const hit = this.checkJoinedGroups(slide.moves.map(move => move.target));
+        // Persist the complete turn immediately, even if the page closes mid-slide.
         this.gameOver = Object.values(this.tiles).every(Boolean);
         this.saveState();
         // Destinations are now the base positions. Offset back to the preview.
@@ -516,7 +517,12 @@ class Game {
         }
     }
 
-    renderBadges(tiles = this.tiles, animateGrowth = false) {
+    renderGroups(tiles = this.tiles) {
+        this.links.render(tiles);
+        this.renderBadges(tiles);
+    }
+
+    renderBadges(tiles, animateGrowth = false) {
         const preview = tiles !== this.tiles;
         for (const badge of this.tileBox.querySelectorAll('.group-badge')) badge.remove();
 
@@ -581,6 +587,7 @@ class Game {
         const complete = () => {
             if (this.clearAnimation !== done) return;
             if (!freeze) removedTiles.forEach(({element}) => element.remove());
+            this.links.render(this.tiles, false);
             this.clearAnimation = null;
             this.resumeInput();
         };
@@ -610,7 +617,90 @@ class Game {
     }
 }
 
+// Connectivity is computed on cells. Link endpoints follow the actual circles
+// while the preview shows the connections of their projected destinations.
+class LinkLayer {
+    constructor(container, board) {
+        this.board = board;
+        this.cells = board.flat();
+        this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        this.svg.setAttribute('viewBox', `0 0 ${board[0].length} ${board.length}`);
+        this.svg.setAttribute('aria-hidden', 'true');
+        this.upper = document.createElementNS(this.svg.namespaceURI, 'g');
+        this.svg.append(this.upper);
+        container.append(this.svg);
+        this.lines = new Map();
+    }
+
+    render(tiles, animateRemoval = true) {
+        const next = new Map();
+        const at = (r, c) => tiles[this.board[r]?.[c]?.key];
+        const connect = (a, b, bridge) => {
+            const key = a.id + '-' + b.id;
+            let link = this.lines.get(key);
+            if (!link) {
+                const line = document.createElementNS(this.svg.namespaceURI, 'line');
+                line.setAttribute('stroke', tilePalette[a.color].color);
+                link = {a, b, line};
+                if (!bridge) this.svg.insertBefore(line, this.upper);
+            }
+            if (bridge && !link.gap) {
+                link.gap = document.createElementNS(this.svg.namespaceURI, 'line');
+                link.gap.setAttribute('class', 'bridge');
+                this.upper.append(link.gap, link.line);
+            } else if (!bridge && link.gap) {
+                this.svg.insertBefore(link.line, this.upper);
+                link.gap.remove();
+                link.gap = null;
+            }
+            next.set(key, link);
+        };
+        // Draw each pair once. The down-right diagonal passes over the other.
+        for (const [dy, dx] of [directions.r, directions.d, directions.dl, directions.dr]) {
+            for (const {row, column, key} of this.cells) {
+                const a = tiles[key];
+                const b = at(row + dy, column + dx);
+                if (!a || a.color !== b?.color) continue;
+                if (!dx || !dy) {
+                    connect(a, b, false);
+                    continue;
+                }
+                const side = at(row, column + dx);
+                const below = at(row + dy, column);
+                if (side?.color === a.color || below?.color === a.color) continue;
+                connect(a, b, dx > 0 && side && side.color === below?.color);
+            }
+        }
+        for (const [key, {line, gap}] of this.lines) {
+            if (next.has(key)) continue;
+            gap?.remove();
+            if (animateRemoval && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                const fade = line.animate({opacity: [1, 0]}, 120);
+                fade.onfinish = () => line.remove();
+            } else {
+                line.remove();
+            }
+        }
+        this.lines = next;
+        this.position();
+    }
+
+    position() {
+        for (const {a, b, line, gap} of this.lines.values()) {
+            for (const node of gap ? [gap, line] : [line]) {
+                node.setAttribute('x1', a.x + 0.5);
+                node.setAttribute('y1', a.y + 0.5);
+                node.setAttribute('x2', b.x + 0.5);
+                node.setAttribute('y2', b.y + 0.5);
+            }
+        }
+    }
+}
+
 class Tile {
+    static nextId = 0;
+    id = Tile.nextId++;
+
     constructor(cell, color, tileBox) {
         this.element = document.createElement('div');
         this.element.className = 'tile';
@@ -630,6 +720,8 @@ class Tile {
 
     move(cell) {
         this.cell = cell;
+        this.x = cell.column;
+        this.y = cell.row;
         if (cell.key) this.element.dataset.cell = cell.key;
         this.element.style.setProperty('--row', cell.row);
         this.element.style.setProperty('--column', cell.column);

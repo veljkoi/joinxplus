@@ -48,9 +48,9 @@ test('Demo cancels a 12-tile Swipe preview, scores twice and reaches Game over',
     const {turns, previews} = await page.evaluate(() => ({turns, previews}));
     assert.deepEqual(errors, []);
     assert.equal(turns.length, 63);
-    assert.deepEqual(previews, [[14, '12'], [30, '12'], [30, 'cancel'], [34, '16']]);
+    assert.deepEqual(previews, [[14, '12'], [14, 'cancel'], [14, '12']]);
     for (const [i, turn] of turns.entries()) {
-        assert.deepEqual(turn, [i < 14 ? 0 : i < 34 ? 78 : 214, i === 62]);
+        assert.deepEqual(turn, [i < 14 ? 0 : i < 30 ? 78 : 214, i === 62]);
     }
     assert.equal(await page.textContent('#score'), '214');
     await page.click('#replay');

@@ -4,15 +4,15 @@ const {pathToFileURL} = require('node:url');
 const {resolve} = require('node:path');
 const {chromium} = require('playwright');
 
-test('Diagonal play keeps separate saves, previews Links and respects Swipe line boundaries', async t => {
+test('Four-way Joined groups keep separate saves and support diagonal Swipe lines', async t => {
     const browser = await chromium.launch();
     t.after(() => browser.close());
     const page = await browser.newPage({viewport: {width: 375, height: 720}, reducedMotion: 'reduce'});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(pathToFileURL(resolve(__dirname, '../index.html')).href);
-    const previous = 'game:7,5,3,12,5';
-    const current = 'game:diagonal:7,5,3,12,5';
+    const previous = 'game:diagonal:7,5,3,12,5';
+    const current = 'game:four-way:7,5,3,12,5';
     await page.evaluate(key => localStorage.setItem(key, '{"best":99}'), previous);
     await page.reload();
     assert.equal(await page.textContent('#best'), '0');
@@ -32,12 +32,18 @@ test('Diagonal play keeps separate saves, previews Links and respects Swipe line
         await move(row + dy, column + dx);
         await page.mouse.up();
     }
-    const links = page.locator('#tile-box line:not(.bridge)');
-    await load([['a', 0], ['b', 1], ['e', 1], ['f', 0]]);
-    assert.equal(await links.count(), 2);
-    assert.equal(await page.locator('.bridge').count(), 1);
-    await load([['a', 0], ['b', 0], ['e', 0], ['f', 0]]);
-    assert.equal(await links.count(), 4);
+    const guides = page.locator('#grid line');
+    const badges = page.locator('.group-badge');
+    // 28 horizontal, 30 vertical and 24 guides on each diagonal axis.
+    assert.equal(await guides.count(), 106);
+    await load(['a', 'b', 'c', 'e', 'f', 'g', 'l', 'cell-2-4', 'p', 'cell-3-4',
+        'cell-4-2', 'cell-4-3'].map(key => [key, 0]));
+    // Two groups of six touch at a corner after the bottom pair slides right.
+    await swipe(4, 2, 0, 1);
+    assert.equal(await page.textContent('#score'), '0');
+    assert.equal(await badges.count(), 0);
+    assert.equal(await guides.count(), 106);
+    assert.equal(await page.locator('#tile-box line').count(), 0);
 
     // From the center, the four diagonal Swipe lines enter at the side edges.
     for (const [dy, dx, entry] of [
@@ -58,29 +64,21 @@ test('Diagonal play keeps separate saves, previews Links and respects Swipe line
     await swipe(1, 0, -1, 1);
     assert.equal(await page.locator('.tile').count(), 2);
 
-    await load([['a', 0], ['k', 0]]);
-    await move(1, 1);
-    await page.mouse.down();
-    // A diagonal drag of 0.34 cell widths crosses the physical commit threshold.
-    await move(1.24, 1.24);
-    // Both circles move together, so the gap stays open.
-    assert.equal(await links.count(), 0);
-    await move(1, 1);
-    await page.mouse.up();
-    assert.equal(await page.locator('.tile').count(), 2);
-
-    await load([['a', 0], ['g', 0]]);
+    // A diagonal swipe brings a next to g, completing a group of seven.
+    await load(['a', 'g', 'h', 'l', 'cell-2-4', 'cell-1-4', 'cell-0-4'].map(key => [key, 0]));
+    assert.equal(await badges.count(), 0);
     await move(1, 1);
     await page.mouse.down();
     await move(1.24, 1.24);
-    assert.equal(await links.count(), 1);
+    assert.deepEqual(await badges.allTextContents(), ['7']);
+    assert.equal(await guides.count(), 106);
     await move(1, 1);
-    assert.equal(await links.count(), 0);
+    assert.equal(await badges.count(), 0);
     await page.mouse.up();
     await swipe(1, 1, 1, 1);
     await page.reload();
     assert.equal(await page.locator('.tile[data-cell="f"]').count(), 1);
-    assert.equal(await page.locator('line[x1="1.5"][y1="1.5"][x2="2.5"][y2="1.5"]').count(), 1);
+    assert.deepEqual(await badges.allTextContents(), ['7']);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), previous), '{"best":99}');
     assert.deepEqual(errors, []);
 });

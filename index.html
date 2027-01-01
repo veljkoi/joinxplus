@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101526">
+    <meta name="description" content="Swipe rows and columns in JOIN12+. Join matching tiles to score.">
+    <title>JOIN12+</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="game.css">
+</head>
+<body>
+    <main id="container">
+        <header id="score-box">
+            <h1><img class="wordmark" src="logo.png" alt="JOIN12+" width="480" height="128"></h1>
+            <div class="stat current-stat">
+                <div class="label">Score</div>
+                <div id="score" class="value">0</div>
+            </div>
+            <div class="stat best-stat">
+                <div class="label">Best</div>
+                <div id="best" class="value">0</div>
+            </div>
+            <div class="stat demo-stat">Demo</div>
+            <button class="button" id="new-game" type="button">New game</button>
+        </header>
+
+        <section id="play-area" aria-label="Game board" aria-describedby="rules">
+            <p id="configuration-error" class="hidden" role="alert"></p>
+            <div id="game-box">
+                <div id="demo-box" class="hidden" aria-hidden="true">
+                    <img src="swipe.png" id="swipe" alt="">
+                </div>
+                <div id="game-over-box" role="status">
+                    <img class="wordmark" src="logo.png" alt="JOIN12+" width="480" height="128">
+                    <p>Game over</p>
+                    <button id="replay" class="button hidden" type="button">Replay demo</button>
+                </div>
+                <div id="grid"></div>
+                <div id="tile-box"></div>
+            </div>
+        </section>
+
+        <footer id="instruction">
+            <p id="rules">Swipe a row or column. Join <strong><span id="minimum-group-size"></span>+</strong> tiles of the same color to score.</p>
+            <p id="demo-hint" class="hidden" role="status"></p>
+            <button id="demo-game" class="button" type="button">Demo</button>
+            <button id="stop-demo-game" class="button hidden" type="button">Stop demo</button>
+        </footer>
+    </main>
+
+    <aside id="rotate-message">
+        <img class="wordmark" src="logo.png" alt="JOIN12+" width="480" height="128">
+        <p>Rotate your device to keep playing.</p>
+    </aside>
+
+    <script src="demo.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
